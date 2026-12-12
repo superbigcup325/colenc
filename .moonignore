@@ -19,6 +19,8 @@ __pycache__/
 # refers to harness/ paths, which are not in the archive. The README carries
 # what a reader of the package needs.
 /AGENTS.md
+# The troubleshooting notes moved out of AGENTS.md refer to the same harness.
+/docs/known-pitfalls.md
 
 # The acceptance rig is development tooling and test data, not part of the
 # module: Python judges, committed reference samples and the minimal writer.
