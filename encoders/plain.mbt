@@ -186,7 +186,7 @@ pub fn decode_byte_arrays(
   let out : Array[Bytes] = Array::make(count, b"")
   let mut offset = 0
   for index in 0..<count {
-    if offset + 4 > data.length() {
+    if 4 > data.length() - offset {
       raise @types.EncodingError::Truncated(offset, 4, data.length() - offset)
     }
     let length = read_u32_le(data, offset)

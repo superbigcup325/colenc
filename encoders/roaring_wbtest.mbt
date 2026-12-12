@@ -206,7 +206,23 @@ test "roaring: decoding refuses ids above the int32 range" {
 }
 
 ///|
+test "roaring: a portable run cookie can describe only array containers" {
+  // One key, no run flags, no offsets, and a one-element array body.
+  let frame = b"\x3b\x30\x00\x00\x00\x00\x00\x00\x00\x2a\x00"
+  let (bitmap, consumed) = RoaringBitmap::from_bytes_with_consumed(frame)
+  assert_eq(bitmap.to_array(), [42])
+  assert_eq(consumed, 11)
+}
+
+///|
 test "roaring: truncated and malformed inputs raise with an offset" {
+  let error = capture_error(() => {
+    ignore(RoaringBitmap::from_bytes(b"\x3a\x30\x01\x00\x00\x00\x00\x00"))
+  })
+  match error {
+    @types.EncodingError::Corrupt(0) => ()
+    _ => fail("the entire no-run cookie must match")
+  }
   try RoaringBitmap::from_bytes(b"\x3a\x30\x00\x00") catch {
     @types.EncodingError::Truncated(offset, need, available) => {
       assert_eq(offset, 4)

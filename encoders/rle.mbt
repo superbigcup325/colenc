@@ -89,7 +89,7 @@ fn RleEncoderState::flush_literal(
 
 ///|
 fn RleEncoderState::flush_repeated(self : RleEncoderState) -> Unit {
-  @primitives.put_uleb128(self.out, (self.repeat_count << 1).to_uint64())
+  @primitives.put_uleb128(self.out, self.repeat_count.to_uint64() << 1)
   let value_bytes = (self.bit_width + 7) / 8
   let value = self.current.reinterpret_as_uint64()
   for index in 0..<value_bytes {
@@ -236,6 +236,9 @@ fn HybridWalk::next(self : HybridWalk) -> HybridRun? raise @types.EncodingError 
         data.length() - self.pos,
       )
   }
+  if header < 2UL {
+    raise @types.EncodingError::Corrupt(self.pos)
+  }
   self.pos += consumed
   if (header & 1UL) == 1UL {
     // `groups * 8` and `groups * bit_width` wrap in `Int32`, and a wrapped
@@ -296,7 +299,7 @@ fn HybridWalk::next(self : HybridWalk) -> HybridRun? raise @types.EncodingError 
     }
     let repeat_count = repeats.to_int()
     let byte_count = (self.bit_width + 7) / 8
-    if self.pos + byte_count > data.length() {
+    if byte_count > data.length() - self.pos {
       raise @types.EncodingError::Truncated(
         self.pos,
         byte_count,
@@ -347,6 +350,9 @@ fn hybrid_produced(
         raise @types.EncodingError::Truncated(at, need, available)
       _ => raise @types.EncodingError::Truncated(pos, 1, data.length() - pos)
     }
+    if header < 2UL {
+      raise @types.EncodingError::Corrupt(pos)
+    }
     pos += consumed
     if (header & 1UL) == 1UL {
       let groups = (header >> 1).reinterpret_as_int64()
@@ -379,7 +385,7 @@ fn hybrid_produced(
       }
       let repeat_count = repeats.to_int()
       let byte_count = (bit_width + 7) / 8
-      if pos + byte_count > data.length() {
+      if byte_count > data.length() - pos {
         raise @types.EncodingError::Truncated(
           pos,
           byte_count,

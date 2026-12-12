@@ -6,6 +6,30 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.1] - Unreleased
+
+### Fixed
+
+- RLE now writes the correct unsigned header for a repeated run of 2^30
+  through 2^31 − 1 values. Both hybrid readers reject zero-length runs and
+  check the remaining bytes before reading a repeated value.
+- Bit unpacking at widths 57 through 63 uses a byte offset. Callers that
+  raise `max_values` can read past the 2^31-bit boundary.
+- The Roaring reader checks all four bytes of the no-run cookie. A damaged
+  upper half previously allowed an invalid bitmap header to pass. The reader
+  also accepts a run cookie with all container flags clear, a second legal
+  representation for a bitmap containing only array or bitmap containers.
+- PLAIN byte-array, FSST and Roaring readers also compare field sizes with
+  the bytes remaining, so a truncated field near the Int32 offset limit
+  raises the normal typed error.
+
+### Changed
+
+- CI pins the compiler and core to `1.0.0-rc2+ca74ebe6d` and checks the
+  `0.1.20261207` CLI and runner. Since the published 0.2.0 archive, the
+  harness dependency has moved to `moonbitlang/x@0.5.9` and the property
+  tests to `moonbitlang/quickcheck@0.15.1`.
+
 ## [0.2.0] - 2026-11-25
 
 ### Migration
@@ -709,6 +733,7 @@ output.
 P0 through P4 are complete, and this is the first published release.
 
 [Unreleased]: https://github.com/superbigcup325/colenc/compare/v0.2.0...HEAD
+[0.2.1]: https://github.com/superbigcup325/colenc/compare/v0.2.0...HEAD
 [0.2.0]: https://github.com/superbigcup325/colenc/compare/v0.1.4...v0.2.0
 [0.1.4]: https://github.com/superbigcup325/colenc/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/superbigcup325/colenc/compare/v0.1.2...v0.1.3

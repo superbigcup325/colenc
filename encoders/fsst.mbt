@@ -425,7 +425,7 @@ pub fn decode_fsst(
   position += 1
   match mode {
     FSST_MODE_STORED => {
-      if position + 4 > data.length() {
+      if 4 > data.length() - position {
         raise @types.EncodingError::Truncated(
           position,
           4,
@@ -450,7 +450,7 @@ pub fn decode_fsst(
       }
       let values : Array[Bytes] = Array::make(count, b"")
       for index in 0..<count {
-        if position + 4 > data.length() {
+        if 4 > data.length() - position {
           raise @types.EncodingError::Truncated(
             position,
             4,
@@ -496,7 +496,7 @@ pub fn decode_fsst(
         if length > FSST_MAX_SYMBOL_LENGTH {
           raise @types.EncodingError::Corrupt(position - 1)
         }
-        if position + length > data.length() {
+        if length > data.length() - position {
           raise @types.EncodingError::Truncated(
             position,
             length,
@@ -506,7 +506,7 @@ pub fn decode_fsst(
         symbols.push(data[position:position + length].to_owned())
         position += length
       }
-      if position + 4 > data.length() {
+      if 4 > data.length() - position {
         raise @types.EncodingError::Truncated(
           position,
           4,
@@ -531,7 +531,7 @@ pub fn decode_fsst(
       }
       let values : Array[Bytes] = Array::make(count, b"")
       for index in 0..<count {
-        if position + 4 > data.length() {
+        if 4 > data.length() - position {
           raise @types.EncodingError::Truncated(
             position,
             4,

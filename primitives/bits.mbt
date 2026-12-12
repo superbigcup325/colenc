@@ -239,13 +239,14 @@ fn unpack_bits(
   count : Int32,
 ) -> Array[Int64] {
   let out = Array::unsafe_make_uninit(count)
-  let mut bit_pos = 0
+  // The byte offset fits in the checked input even when the bit offset would
+  // exceed Int32::max_value (a caller may raise max_values).
+  let mut byte_index = 0
+  let mut bit_in_byte = 0
   for index in 0..<count {
     let mut acc = 0UL
     let mut got = 0
     while got < bit_width {
-      let byte_index = bit_pos >> 3
-      let bit_in_byte = bit_pos & 7
       let free = 8 - bit_in_byte
       let missing = bit_width - got
       let take = if free < missing { free } else { missing }
@@ -253,7 +254,11 @@ fn unpack_bits(
       let part = (data[byte_index].to_int() >> bit_in_byte) & mask
       acc = acc | (part.to_uint64() << got)
       got += take
-      bit_pos += take
+      bit_in_byte += take
+      if bit_in_byte == 8 {
+        byte_index += 1
+        bit_in_byte = 0
+      }
     }
     out[index] = acc.reinterpret_as_int64()
   }

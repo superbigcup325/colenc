@@ -10,6 +10,7 @@
 # does; `/target` would only cover the root and let a nested one ship.
 target/
 target
+_build/
 
 # Bytecode left by harness scripts
 __pycache__/

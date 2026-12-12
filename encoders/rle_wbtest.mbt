@@ -24,6 +24,46 @@ test "rle repeated runs carry count and value" {
 }
 
 ///|
+test "large repeated runs write unsigned five-byte headers" {
+  let cases : Array[(Int32, Bytes)] = [
+    (1073741823, b"\xfe\xff\xff\xff\x07\x01"),
+    (1073741824, b"\x80\x80\x80\x80\x08\x01"),
+    (2147483647, b"\xfe\xff\xff\xff\x0f\x01"),
+  ]
+  for entry in cases {
+    let out = Buffer()
+    let state = RleEncoderState::new(1, out)
+    state.current = 1L
+    state.repeat_count = entry.0
+    state.finish()
+    let bytes = out.to_bytes()
+    assert_eq(bytes, entry.1)
+    let (values, consumed) = decode_rle_hybrid(bytes, 1, 1)
+    assert_eq(values, [1L])
+    assert_eq(consumed, bytes.length())
+  }
+}
+
+///|
+test "both hybrid walks reject zero-length runs before a valid run" {
+  let streams : Array[Bytes] = [b"\xff\x00\x01\x02\x01", b"\xff\x01\x02\x01"]
+  for stream in streams {
+    let error = capture_error(() => {
+      ignore(decode_rle_hybrid(stream, 1, 1, offset=1))
+    })
+    match error {
+      @types.EncodingError::Corrupt(1) => ()
+      _ => abort("expected corrupt run at byte 1")
+    }
+    let error = capture_error(() => ignore(hybrid_produced(stream, 1, 1, 1)))
+    match error {
+      @types.EncodingError::Corrupt(1) => ()
+      _ => abort("expected prevalidation to reject the same run")
+    }
+  }
+}
+
+///|
 test "rle literal runs pad the last group with zeros" {
   let out = @buffer.Buffer()
   encode_rle_hybrid([0L, 1L], 1, out) catch {

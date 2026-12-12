@@ -75,18 +75,27 @@ def unpack_archive(archive: pathlib.Path, dest: pathlib.Path) -> str:
     with zipfile.ZipFile(archive) as packed:
         for entry in packed.infolist():
             path = pathlib.PurePosixPath(entry.filename)
-            if path.is_absolute() or ".." in path.parts:
+            if not path.parts or path.is_absolute() or ".." in path.parts:
                 raise ValueError(f"archive path escapes its package: {entry.filename}")
+            if (
+                path.parts[0] in {"harness", "AGENTS.md", "moon.work"}
+                or any(
+                    part.startswith(".") or part in {"_build", "target", "__pycache__"}
+                    for part in path.parts
+                )
+                or path.suffix == ".pyc"
+            ):
+                raise ValueError(f"repository-only path in archive: {entry.filename}")
         packed.extractall(dest)
     manifest = (dest / "moon.mod").read_text(encoding="utf-8")
     name = re.search(r'(?m)^name\s*=\s*"([^"]+)"', manifest)
     version = re.search(r'(?m)^version\s*=\s*"([^"]+)"', manifest)
     if not name or name.group(1) != MODULE or not version:
         raise ValueError(f"archive must contain {MODULE} with a version")
-    if (dest / "moon.work").exists() or (dest / ".mooncakes").exists():
-        raise ValueError("archive carries a workspace override or a dependency cache")
-    if (dest / "harness").exists():
-        raise ValueError("archive carries the repository-only harness")
+    changelog = (dest / "CHANGELOG.md").read_text(encoding="utf-8")
+    heading = re.search(r"(?m)^## \[(\d[^\]]*)\] - ", changelog)
+    if not heading or heading.group(1) != version.group(1):
+        raise ValueError("first versioned changelog entry must match the archive manifest")
     return version.group(1)
 
 

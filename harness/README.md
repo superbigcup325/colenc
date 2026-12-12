@@ -313,7 +313,8 @@ a legal but different shape choice shows up as a diff that has to be decided.
 
 ```bash
 python3 harness/check_consumer.py                  # archive built by `moon package`
-python3 harness/check_consumer.py --registry-version 0.1.1   # after publishing
+python3 harness/check_consumer.py --archive path/to/colenc.zip --json-out /tmp/colenc-consumer.json
+python3 harness/check_consumer.py --registry-version 0.2.0   # published baseline
 ```
 
 Every other check runs against the working checkout, where a package the archive
@@ -324,6 +325,14 @@ directory that reuses the installed compiler and nothing else — no credentials
 no registry cache, no `.mooncakes`. The consumer's `moon.mod` imports
 `superbigcup325/colenc@<version from the archive>`, so a version mismatch fails
 resolution instead of silently testing the checkout.
+
+For the 0.2.1 candidate, keep the archive SHA-256 and per-target results from
+`--json-out`. To check moonlake before publication, unpack that same archive
+beside an independent moonlake checkout, list both modules in a temporary
+`moon.work`, and set moonlake's colenc import to 0.2.1 in that checkout.
+Use the same moonlake revision and input files for its registry-baseline and
+candidate runs. Compare the Parquet and spill round trips and SQL golden
+results on each backend supported by the consumer.
 
 The consumer walks the published surface on native, wasm-gc and JS: PLAIN int32,
 DELTA over a monotonic INT64 column, boolean RLE, BYTE_STREAM_SPLIT doubles, the

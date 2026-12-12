@@ -19,7 +19,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  MOONBIT_INSTALL_VERSION: ${{ github.event_name == 'schedule' && 'latest' || '1.0.0-rc1+3c0520448' }}
+  # unix.sh encodes the '+' in this compiler version for both archive URLs.
+  MOONBIT_INSTALL_VERSION: ${{ github.event_name == 'schedule' && 'latest' || '1.0.0-rc2+ca74ebe6d' }}
+  MOON_CLI_VERSION: '0.1.20261207'
 
 jobs:
   check:
@@ -32,9 +34,13 @@ jobs:
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
       - name: Verify toolchain version
         run: |
-          moon version --all
+          versions=$(moon version --all)
+          echo "$versions"
           if [ "$MOONBIT_INSTALL_VERSION" != latest ]; then
-            moonc -v | grep -F "v$MOONBIT_INSTALL_VERSION ("
+            grep -F "moon $MOON_CLI_VERSION (" <<< "$versions"
+            grep -F "moonrun $MOON_CLI_VERSION (" <<< "$versions"
+            grep -F "moonc v$MOONBIT_INSTALL_VERSION (" <<< "$versions"
+            grep -Fx "version = \"$MOONBIT_INSTALL_VERSION\"" "$HOME/.moon/lib/core/moon.mod"
           fi
       - name: Fetch dependencies
         run: |
@@ -63,8 +69,10 @@ jobs:
         run: |
           # "Before pushing or publishing, read the archive contents with
           # `moon package --list`" is a hard rule; this makes it a gate.
-          moon package --list 2>pkg-list.txt >/dev/null
-          if grep -E '^(harness/|_build/|target/|\.|__pycache__/)' pkg-list.txt; then
+          listing="$RUNNER_TEMP/colenc-package-list.txt"
+          moon package --list >"$listing" 2>&1
+          grep -Fx 'moon.mod' "$listing"
+          if grep -E '^(harness/|_build/|target/|\.|__pycache__/|AGENTS\.md$)' "$listing"; then
             echo "::error::local-only paths leaked into the package archive"
             exit 1
           fi

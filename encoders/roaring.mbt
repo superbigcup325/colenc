@@ -72,7 +72,7 @@ fn roaring_read_u16(
   data : BytesView,
   offset : Int32,
 ) -> Int32 raise @types.EncodingError {
-  if offset + 2 > data.length() {
+  if 2 > data.length() - offset {
     raise @types.EncodingError::Truncated(offset, 2, data.length() - offset)
   }
   data[offset].to_int() | (data[offset + 1].to_int() << 8)
@@ -83,7 +83,7 @@ fn roaring_read_u32(
   data : BytesView,
   offset : Int32,
 ) -> Int32 raise @types.EncodingError {
-  if offset + 4 > data.length() {
+  if 4 > data.length() - offset {
     raise @types.EncodingError::Truncated(offset, 4, data.length() - offset)
   }
   data[offset].to_int() |
@@ -949,6 +949,10 @@ pub fn RoaringBitmap::from_bytes_with_consumed(
     // panicked inside the flag allocation before any length check ran.
     ((cookie >> 16) & 0xFFFF) + 1
   } else if (cookie & 0xFFFF) == ROARING_COOKIE_NO_RUN {
+    // Only the run cookie uses the upper half for the container count.
+    if cookie != ROARING_COOKIE_NO_RUN {
+      raise @types.EncodingError::Corrupt(0)
+    }
     let declared = roaring_read_u32(data, 4)
     position = 8
     if declared < 0 {
@@ -973,24 +977,18 @@ pub fn RoaringBitmap::from_bytes_with_consumed(
   let flags : Array[Bool] = Array::make(size, false)
   if with_runs {
     let run_bytes = (size + 7) / 8
-    if position + run_bytes > data.length() {
+    if run_bytes > data.length() - position {
       raise @types.EncodingError::Truncated(
         position,
         run_bytes,
         data.length() - position,
       )
     }
-    let mut seen_run = false
+    // This header includes the flag table even when every container is plain.
+    // Its offset-table rule still follows the cookie and the container count.
     for index in 0..<size {
       let byte = data[position + index / 8].to_int()
-      let is_run = ((byte >> (index % 8)) & 1) == 1
-      flags[index] = is_run
-      if is_run {
-        seen_run = true
-      }
-    }
-    if !seen_run {
-      raise @types.EncodingError::Corrupt(position)
+      flags[index] = ((byte >> (index % 8)) & 1) == 1
     }
     position += run_bytes
   }
@@ -998,7 +996,7 @@ pub fn RoaringBitmap::from_bytes_with_consumed(
   // table and cursor arithmetic in the loops: a per-value `roaring_read_u16`
   // costs a call and a redundant length check, and these tables are walked
   // once per container.
-  if position + 4 * size > data.length() {
+  if 4 * size > data.length() - position {
     raise @types.EncodingError::Truncated(
       position,
       4 * size,
@@ -1046,7 +1044,7 @@ pub fn RoaringBitmap::from_bytes_with_consumed(
   let offsets : Array[Int32] = Array::make(size, 0)
   let has_offsets = !with_runs || size >= ROARING_NO_OFFSET_THRESHOLD
   if has_offsets {
-    if position + 4 * size > data.length() {
+    if 4 * size > data.length() - position {
       raise @types.EncodingError::Truncated(
         position,
         4 * size,
@@ -1071,7 +1069,7 @@ pub fn RoaringBitmap::from_bytes_with_consumed(
       let run_count = roaring_read_u16(data, position)
       position += 2
       let count = 2 * run_count
-      if position + 2 * count > data.length() {
+      if 2 * count > data.length() - position {
         raise @types.EncodingError::Truncated(
           position,
           2 * count,
@@ -1105,7 +1103,7 @@ pub fn RoaringBitmap::from_bytes_with_consumed(
     } else if cards[index] <= ROARING_ARRAY_MAX {
       let card = cards[index]
       let needed = 2 * card
-      if position + needed > data.length() {
+      if needed > data.length() - position {
         raise @types.EncodingError::Truncated(
           position,
           needed,
@@ -1126,7 +1124,7 @@ pub fn RoaringBitmap::from_bytes_with_consumed(
       ArrayContainer(values)
     } else {
       let words : Array[Int64] = Array::unsafe_make_uninit(ROARING_WORDS)
-      if position + 8 * ROARING_WORDS > data.length() {
+      if 8 * ROARING_WORDS > data.length() - position {
         raise @types.EncodingError::Truncated(
           position,
           8 * ROARING_WORDS,

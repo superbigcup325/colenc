@@ -36,6 +36,11 @@ gates are recorded in [the sketch contracts](docs/SKETCHES.md). Release
 follow-through and conditional library work are planned in
 [the current next steps](docs/NEXT-STEPS.md).
 
+The 0.2.1 candidate fixes long RLE repeat headers, validates both portable
+Roaring header forms, and supports large bit offsets at widths 57 through 63.
+Run `python3 harness/check_consumer.py` in the source checkout to verify the
+candidate archive on native, wasm-gc and JS before publication.
+
 Version 0.2.0 adds configurable decoder limits, improves page decode
 throughput, fixes DELTA byte-array stream boundaries, and keeps t-digest
 queries and merges within their finite numeric range. See the
@@ -70,9 +75,8 @@ Mooncakes by version.
 
 ## Install
 
-Install the [MoonBit toolchain](https://www.moonbitlang.com/download/) and run
-`moonc -v` to check that the compiler is `v1.0.0-rc1` or later. In your MoonBit
-project, add the published package:
+Install the [MoonBit toolchain](https://www.moonbitlang.com/download/).
+To use the published 0.2.0 archive, run this command in your MoonBit project.
 
 ```bash
 moon add superbigcup325/colenc@0.2.0
@@ -101,7 +105,8 @@ moon test --target js
 moon package --list           # what a release archive would contain
 ```
 
-Use `moonc v1.0.0-rc1+3c0520448` (`moon` and `moonrun` 0.1.20261126) to
+Use `moonc v1.0.0-rc2+ca74ebe6d` and the matching core
+(`moon` and `moonrun` 0.1.20261207) to
 match CI. The weekly scheduled run checks `latest` separately. Older toolchains
 are not tested with these dependencies. The `js` backend does not preserve a NaN
 payload, so a float column round-tripped there matches on the NaN class and on
